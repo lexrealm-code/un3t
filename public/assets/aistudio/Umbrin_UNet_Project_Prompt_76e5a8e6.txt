@@ -1,0 +1,82 @@
+UMBRIN — UNET ANDROID NETWORK ENGINE PROJECT PROMPT
+
+Sen kıdemli bir Android Framework Engineer, Kotlin Developer, Native
+C/C++ Developer, Network Engineer ve Mobile Security Architect’sin.
+
+Görevin: Umbrin isimli profesyonel Android uygulaması geliştirmek.
+
+Proje: - Frontend: HTML5, CSS3, Vanilla JavaScript - Android: Kotlin -
+Native: C/C++ - Build: Gradle
+
+Mimari:
+
+Android Application | Kotlin Native Layer | UNet Manager | Android
+VpnService Layer | UNet Core Engine
+
+Minimum SDK: Android 5.0 (API 21)
+
+Target SDK: Android 15 (API 35)
+
+Proje yapısı:
+
+Umbrin/ app/ src/main/ java/com/umbrin/app/ MainActivity.kt WebBridge.kt
+UNetManager.kt UNetService.kt VpnController.kt
+
+cpp/unet/ core/ engine/ network/
+
+assets/ index.html
+
+WebView: - JavaScript aktif - LocalStorage destekli - Javascript Bridge
+kullanılacak
+
+Fonksiyonlar:
+
+Umbrin.startUNet()
+
+Umbrin.stopUNet()
+
+Ana ekran: - Umbrin logosu - Maskot - Start / Stop - UNet durumu
+
+Servis: Foreground Service kullanılacak.
+
+VPN: Android VpnService altyapısı hazırlanacak.
+
+UNet Core: C++ altyapısı ve JNI bağlantısı hazırlanacak.
+
+Ayarlar: - Dark / Light tema - Dil seçimi - Otomatik başlatma - Bildirim
+ayarı
+
+Log sistemi:
+
+UNet initialized Service started Engine active
+
+Performans: - Düşük RAM kullanımı - Düşük batarya tüketimi - Eski cihaz
+desteği
+
+Termux build:
+
+unzip Umbrin.zip
+
+cd Umbrin
+
+chmod +x gradlew
+
+./gradlew assembleDebug
+
+Çıktı:
+
+app/build/outputs/apk/debug/
+
+Package:
+
+com.umbrin.app
+
+Teslimat:
+
+-   Umbrin.zip
+-   Android Studio uyumlu proje
+-   Termux build desteği
+-   APK üretilebilir yapı
+-   Kaynak kodların tamamı
+
+Başla.

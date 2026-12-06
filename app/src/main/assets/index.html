@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a" id="metaTheme">
+<title>Umbrin — UNet</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
+:root{
+  --bg:#0a0a0a;--bg2:#101012;--surface:#151518;--surface2:#1e1e22;
+  --border:#26262b;--border2:#36363e;
+  --txt:#f5f5f7;--txt2:#8e8e98;--txt3:#5a5a64;
+  --accent:#ffffff;--ok:#34d399;--warn:#fbbf24;--err:#f87171;
+  --glow:rgba(255,255,255,0.14);
+}
+
+[data-theme="light"]{
+  --bg:#f2f3f7;--bg2:#ffffff;--surface:#ffffff;--surface2:#ebecf2;
+  --border:#e2e3ea;--border2:#cecfd9;
+  --txt:#111114;--txt2:#62626e;--txt3:#9494a2;
+  --accent:#111114;--ok:#059669;--warn:#d97706;--err:#dc2626;
+  --glow:rgba(17,17,20,0.10);
+}
+
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:var(--bg);color:var(--txt);
+  display:flex;justify-content:center;
+  transition:background-color .3s ease,color .3s ease;
+  -webkit-font-smoothing:antialiased;
+}
+
+#app{
+  width:100%;max-width:520px;height:100dvh;position:relative;overflow:hidden;
+  background:var(--bg);transition:background-color .3s ease;
+}
+
+/* ======== SCREEN SYSTEM ======== */
+.screen{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .28s ease,visibility .28s;
+  background:var(--bg);
+}
+.screen.active{opacity:1;visibility:visible;pointer-events:auto}
+
+/* ======== SPLASH ======== */
+#screen-splash{
+  align-items:center;justify-content:center;z-index:100;
+}
+.splash-icon{
+  width:96px;height:96px;border-radius:26px;object-fit:cover;margin-bottom:18px;
+  box-shadow:0 12px 32px rgba(0,0,0,.35);border:1px solid var(--border2);
+}
+.splash-title{font-size:26px;font-weight:800;letter-spacing:-.5px;margin-bottom:6px}
+.splash-sub{font-size:12px;color:var(--txt2);letter-spacing:1.4px;text-transform:uppercase;margin-bottom:28px}
+.loading-bar{width:160px;height:3px;background:var(--surface2);border-radius:3px;overflow:hidden}
+.loading-fill{width:0;height:100%;background:var(--txt);border-radius:3px;animation:loadAnim 1.4s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes loadAnim{0%{width:0}100%{width:100%}}
+
+/* ======== COMMON SUB-SCREEN HEADER ======== */
+.sub-header{
+  padding:14px 18px;display:flex;align-items:center;gap:12px;
+  border-bottom:1px solid var(--border);flex-shrink:0;background:var(--bg);
+}
+.icon-btn{
+  width:42px;height:42px;border-radius:12px;background:var(--surface);
+  border:1px solid var(--border);color:var(--txt);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  transition:all .18s;
+}
+.icon-btn:active{background:var(--surface2);transform:scale(.94)}
+.icon-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+[dir="rtl"] .back-arrow svg{transform:scaleX(-1)}
+.sub-title-group{flex:1;min-width:0}
+.sub-title-group h1{font-size:19px;font-weight:700;letter-spacing:-.3px}
+.sub-title-group p{font-size:12px;color:var(--txt2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.scroll-body{
+  flex:1;overflow-y:auto;padding:16px 18px 28px;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+}
+.scroll-body::-webkit-scrollbar{width:0}
+
+/* ======== LANGUAGE PICKER ======== */
+.lang-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lang-btn{
+  display:flex;align-items:center;gap:10px;padding:13px 13px;
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  color:var(--txt);font-size:14px;font-weight:500;cursor:pointer;
+  transition:all .18s ease;font-family:inherit;text-align:left;min-height:54px;
+}
+.lang-btn:active{background:var(--surface2);transform:scale(.97)}
+.lang-btn.selected{border-color:var(--txt);background:var(--surface2);box-shadow:0 0 0 1px var(--txt) inset}
+.lang-btn .flag{font-size:21px;line-height:1;flex-shrink:0}
+.lang-btn .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ======== MAIN SCREEN ======== */
+.top-bar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 18px 8px;flex-shrink:0;z-index:10;
+}
+.brand-group{display:flex;align-items:center;gap:10px}
+.brand-badge{
+  width:34px;height:34px;border-radius:10px;object-fit:cover;
+  border:1px solid var(--border2);
+}
+.logo-small{font-size:21px;font-weight:800;letter-spacing:-.6px}
+.top-actions{display:flex;align-items:center;gap:8px}
+.strategy-pill{
+  height:36px;padding:0 12px;border-radius:18px;
+  background:var(--surface);border:1px solid var(--border);
+  color:var(--txt);font-size:12px;font-weight:600;
+  display:flex;align-items:center;gap:6px;cursor:pointer;
+  transition:all .18s;max-width:155px;
+}
+.strategy-pill:active{background:var(--surface2);transform:scale(.96)}
+.strategy-pill .dot{width:7px;height:7px;border-radius:50%;background:var(--txt3);flex-shrink:0}
+.strategy-pill.active .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.strategy-pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.connect-area{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:0 20px 12px;min-height:0;
+}
+
+.mascot-container{
+  width:196px;height:196px;margin-bottom:20px;
+  display:flex;align-items:center;justify-content:center;
+  position:relative;border-radius:40px;overflow:hidden;
+  background:#000;
+  border:1px solid var(--border);
+  transition:transform .35s ease,box-shadow .35s ease,border-color .35s ease;
+}
+[data-theme="dark"] .mascot-container{
+  background:transparent;border-color:transparent;border-radius:0;overflow:visible;
+}
+.mascot-img{
+  width:100%;height:100%;object-fit:contain;
+  transition:transform .35s ease,filter .35s ease;
+}
+[data-theme="dark"] .mascot-img{
+  mix-blend-mode:screen;
+  -webkit-mask-image:radial-gradient(circle,rgba(0,0,0,1) 58%,rgba(0,0,0,0) 78%);
+  mask-image:radial-gradient(circle,rgba(0,0,0,1) 58%,rgba(0,0,0,0) 78%);
+}
+.mascot-container.connected{transform:scale(1.03)}
+[data-theme="light"] .mascot-container.connected{
+  border-color:var(--ok);
+  box-shadow:0 12px 32px rgba(5,150,105,.18);
+}
+
+.connect-btn{
+  width:94px;height:94px;border-radius:50%;
+  background:var(--surface);border:2px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:all .3s cubic-bezier(.4,0,.2,1);
+  position:relative;margin-bottom:18px;
+  box-shadow:0 8px 24px rgba(0,0,0,.16);
+}
+.connect-btn::before{
+  content:'';position:absolute;inset:-8px;border-radius:50%;
+  background:radial-gradient(circle,var(--glow),transparent 70%);
+  opacity:0;transition:opacity .4s;pointer-events:none;
+}
+.connect-btn:active{transform:scale(.94)}
+.connect-btn.connecting{border-color:var(--warn)}
+.connect-btn.connecting::before{opacity:1;animation:pulseRing 1.1s ease-in-out infinite}
+.connect-btn.connected{
+  border-color:var(--ok);
+  box-shadow:0 0 36px rgba(52,211,153,.22);
+}
+.connect-btn.connected::before{opacity:1;animation:pulseRing 2.2s ease-in-out infinite}
+@keyframes pulseRing{0%,100%{transform:scale(1);opacity:.55}50%{transform:scale(1.14);opacity:1}}
+.connect-btn svg{width:34px;height:34px;stroke:var(--txt);fill:none;stroke-width:2.4;stroke-linecap:round;transition:stroke .3s}
+.connect-btn.connected svg{stroke:var(--ok)}
+.connect-btn.connecting svg{stroke:var(--warn)}
+
+.status-container{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.status-app-name{font-size:12px;font-weight:700;letter-spacing:1.6px;color:var(--txt2);text-transform:uppercase}
+.status-text{font-size:16px;font-weight:700;color:var(--txt2);transition:color .25s}
+.status-text.connected{color:var(--ok)}
+.status-text.connecting{color:var(--warn)}
+.status-timer{font-size:12px;color:var(--txt2);font-variant-numeric:tabular-nums;min-height:16px}
+
+/* Live Stats Card */
+.stats-strip{
+  width:100%;max-width:380px;margin-top:16px;
+  display:grid;grid-template-columns:repeat(3,1fr);gap:8px;
+}
+.stat-box{
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  padding:10px 8px;text-align:center;
+}
+.stat-val{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat-lbl{font-size:10px;color:var(--txt2);margin-top:2px;text-transform:uppercase;letter-spacing:.6px}
+
+/* Bottom Quick Actions */
+.bottom-bar{
+  display:grid;grid-template-columns:1fr 1fr;gap:10px;
+  padding:10px 18px 18px;flex-shrink:0;
+}
+.quick-btn{
+  min-height:50px;padding:10px 14px;border-radius:14px;
+  background:var(--surface);border:1px solid var(--border);
+  color:var(--txt);font-family:inherit;font-size:13px;font-weight:600;
+  display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;
+  transition:all .18s;
+}
+.quick-btn:active{background:var(--surface2);transform:scale(.97)}
+.quick-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ======== CARDS, TOGGLES, STRATEGY & LOGS ======== */
+.section-label{
+  font-size:11px;color:var(--txt2);text-transform:uppercase;
+  letter-spacing:1.1px;font-weight:700;margin:14px 4px 8px;
+}
+.section-label:first-child{margin-top:2px}
+
+.card-item{
+  display:flex;align-items:center;gap:12px;
+  padding:13px 14px;width:100%;background:var(--surface);
+  border:1px solid var(--border);border-radius:14px;
+  color:var(--txt);font-family:inherit;text-align:left;
+  cursor:pointer;transition:all .18s;margin-bottom:9px;min-height:58px;
+}
+.card-item:active{background:var(--surface2)}
+.card-item.selected{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok) inset}
+.ci-icon{
+  width:38px;height:38px;border-radius:10px;background:var(--surface2);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.ci-icon svg{width:18px;height:18px;stroke:var(--txt);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ci-content{flex:1;min-width:0}
+.ci-title{font-size:14px;font-weight:600}
+.ci-sub{font-size:12px;color:var(--txt2);margin-top:2px}
+.ci-arrow{width:16px;height:16px;stroke:var(--txt2);fill:none;stroke-width:2;stroke-linecap:round;flex-shrink:0}
+[dir="rtl"] .ci-arrow{transform:scaleX(-1)}
+
+.toggle{
+  width:46px;height:26px;border-radius:13px;background:var(--surface2);
+  border:1px solid var(--border2);position:relative;flex-shrink:0;
+  transition:all .25s ease;cursor:pointer;
+}
+.toggle-thumb{
+  position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
+  background:var(--txt2);transition:all .25s ease;
+}
+.toggle.on{background:var(--txt);border-color:var(--txt)}
+.toggle.on .toggle-thumb{left:22px;background:var(--bg)}
+
+.primary-btn{
+  width:100%;min-height:48px;border-radius:14px;border:none;
+  background:var(--txt);color:var(--bg);font-family:inherit;
+  font-size:14px;font-weight:700;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  transition:opacity .18s,transform .18s;margin-bottom:12px;
+}
+.primary-btn:active{opacity:.88;transform:scale(.98)}
+.primary-btn:disabled{opacity:.5}
+
+.chip-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{
+  padding:8px 12px;border-radius:10px;background:var(--surface);
+  border:1px solid var(--border);color:var(--txt2);
+  font-size:12px;font-weight:600;cursor:pointer;transition:all .18s;
+}
+.chip.active{background:var(--surface2);color:var(--txt);border-color:var(--txt)}
+
+.diag-box{
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  padding:13px;margin-bottom:14px;font-size:12px;line-height:1.5;display:none;
+}
+.diag-box.visible{display:block}
+
+/* Logs Console */
+.log-console{
+  background:#09090b;color:#d4d4d8;border:1px solid var(--border);
+  border-radius:14px;padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:11.5px;line-height:1.55;min-height:260px;max-height:100%;
+  overflow-y:auto;white-space:pre-wrap;word-break:break-word;
+  -webkit-user-select:text;user-select:text;
+}
+.log-line-ok{color:#34d399}
+.log-line-warn{color:#fbbf24}
+.log-line-err{color:#f87171}
+
+/* Search Input */
+.search-input{
+  width:100%;min-height:44px;padding:10px 14px;border-radius:12px;
+  background:var(--surface);border:1px solid var(--border);color:var(--txt);
+  font-family:inherit;font-size:14px;outline:none;margin-bottom:12px;
+}
+.search-input::placeholder{color:var(--txt3)}
+
+/* ======== SETTINGS DRAWER ======== */
+.drawer-overlay{
+  position:absolute;inset:0;background:rgba(0,0,0,.55);
+  backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+  opacity:0;visibility:hidden;transition:all .3s;z-index:40;
+}
+.drawer-overlay.open{opacity:1;visibility:visible}
+.drawer{
+  position:absolute;top:0;right:0;bottom:0;width:85%;max-width:340px;
+  background:var(--bg2);border-left:1px solid var(--border);
+  transform:translateX(100%);transition:transform .32s cubic-bezier(.4,0,.2,1);
+  z-index:50;display:flex;flex-direction:column;
+  padding:18px 16px 24px;overflow-y:auto;overscroll-behavior:contain;
+}
+[dir="rtl"] .drawer{
+  right:auto;left:0;border-left:none;border-right:1px solid var(--border);
+  transform:translateX(-100%);
+}
+.drawer.open{transform:translateX(0)}
+.drawer-header{
+  display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;padding:0 4px;
+}
+.drawer-header h2{font-size:21px;font-weight:700}
+
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ========== SPLASH ========== -->
+  <div class="screen active" id="screen-splash">
+    <img src="assets/umbrin.jpeg" class="splash-icon" alt="Umbrin" onerror="this.style.display='none'">
+    <div class="splash-title">Umbrin</div>
+    <div class="splash-sub" id="splashText">UNet Engine</div>
+    <div class="loading-bar"><div class="loading-fill"></div></div>
+  </div>
+
+  <!-- ========== LANGUAGE PICKER ========== -->
+  <div class="screen" id="screen-lang">
+    <div class="sub-header">
+      <button class="icon-btn back-arrow hidden" id="langBackBtn" aria-label="Back">
+        <svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </button>
+      <div class="sub-title-group">
+        <h1 id="langTitle">Choose Language</h1>
+        <p id="langSub">Select your preferred language</p>
+      </div>
+    </div>
+    <div class="scroll-body">
+      <div class="lang-grid" id="langGrid"></div>
+    </div>
+  </div>
+
+  <!-- ========== MAIN ========== -->
+  <div class="screen" id="screen-main">
+    <div class="top-bar">
+      <div class="brand-group">
+        <img src="assets/umbrin.jpeg" class="brand-badge" alt="Umbrin" onerror="this.style.display='none'">
+        <div class="logo-small">Umbrin</div>
+      </div>
+      <div class="top-actions">
+        <button class="strategy-pill" id="topStrategyBtn" aria-label="Bypass Strategy">
+          <span class="dot" id="strategyDot"></span>
+          <span id="topStrategyLabel">Auto-Smart</span>
+        </button>
+        <button class="icon-btn" id="menuBtn" aria-label="Settings">
+          <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="connect-area">
+      <div class="mascot-container" id="mascotContainer">
+        <img src="assets/maskot.gif" class="mascot-img" alt="Umbrin Mascot">
+      </div>
+
+      <button class="connect-btn" id="connectBtn" aria-label="Connect">
+        <svg viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></svg>
+      </button>
+
+      <div class="status-container">
+        <div class="status-app-name">UNet Local Engine</div>
+        <div class="status-text" id="statusText">Disconnected</div>
+        <div class="status-timer" id="statusTimer"></div>
+      </div>
+
+      <div class="stats-strip">
+        <div class="stat-box">
+          <div class="stat-val" id="statTraffic">0 KB</div>
+          <div class="stat-lbl" id="lblTraffic">Traffic</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statSplits">0</div>
+          <div class="stat-lbl" id="lblSplits">DPI Splits</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="statDns">0</div>
+          <div class="stat-lbl" id="lblDns">DoH DNS</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-bar">
+      <button class="quick-btn" id="quickStrategyBtn">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        <span id="lblStrategyBtn">Strategy</span>
+      </button>
+      <button class="quick-btn" id="quickLogsBtn">
+        <svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        <span id="lblLogsBtn">Engine Logs</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ========== STRATEGY & DIAGNOSTICS ========== -->
+  <div class="screen" id="screen-strategy">
+    <div class="sub-header">
+      <button class="icon-btn back-arrow" id="strategyBackBtn" aria-label="Back">
+        <svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </button>
+      <div class="sub-title-group">
+        <h1 id="strategyTitle">DPI Bypass Strategy</h1>
+        <p id="strategySub">Customize packet desync and DoH DNS</p>
+      </div>
+    </div>
+    <div class="scroll-body">
+      <button class="primary-btn" id="diagRunBtn">
+        <span id="diagBtnText">Run DPI Probe & Auto-Tune</span>
+      </button>
+      <div class="diag-box" id="diagBox"></div>
+
+      <div class="section-label" id="lblPresets">Presets</div>
+      <div id="presetList"></div>
+
+      <div class="section-label" id="lblTuning">Packet Engine Tuning</div>
+      <div class="card-item" id="toggleTlsSplit">
+        <div class="ci-content">
+          <div class="ci-title">TLS SNI ClientHello Split</div>
+          <div class="ci-sub">Fragments TLS handshake inside SNI hostname</div>
+        </div>
+        <div class="toggle" id="swTlsSplit"><div class="toggle-thumb"></div></div>
+      </div>
+
+      <div class="card-item" id="toggleMultiChunk">
+        <div class="ci-content">
+          <div class="ci-title">Multi-Chunk Desync</div>
+          <div class="ci-sub">Splits initial TCP payload across micro-segments</div>
+        </div>
+        <div class="toggle" id="swMultiChunk"><div class="toggle-thumb"></div></div>
+      </div>
+
+      <div class="card-item" id="toggleDropQuic">
+        <div class="ci-content">
+          <div class="ci-title">Drop QUIC (UDP 443)</div>
+          <div class="ci-sub">Forces TCP/TLS fallback for reliable DPI bypass</div>
+        </div>
+        <div class="toggle" id="swDropQuic"><div class="toggle-thumb"></div></div>
+      </div>
+
+      <div class="card-item" id="toggleHttpMix">
+        <div class="ci-content">
+          <div class="ci-title">HTTP Host Case Mix</div>
+          <div class="ci-sub">Randomizes HTTP Host header casing on port 80</div>
+        </div>
+        <div class="toggle" id="swHttpMix"><div class="toggle-thumb"></div></div>
+      </div>
+
+      <div class="section-label">Split Chunk Size (Bytes)</div>
+      <div class="chip-row" id="chunkChips">
+        <button class="chip" data-val="1">1 B</button>
+        <button class="chip" data-val="2">2 B</button>
+        <button class="chip" data-val="4">4 B</button>
+        <button class="chip" data-val="8">8 B</button>
+      </div>
+
+      <div class="section-label">DNS-over-HTTPS (DoH)</div>
+      <div class="chip-row" id="dohChips">
+        <button class="chip" data-val="CLOUDFLARE">Cloudflare 1.1.1.1</button>
+        <button class="chip" data-val="GOOGLE">Google 8.8.8.8</button>
+        <button class="chip" data-val="QUAD9">Quad9 9.9.9.9</button>
+        <button class="chip" data-val="SYSTEM">System DNS</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SPLIT TUNNELING (APPS) ========== -->
+  <div class="screen" id="screen-apps">
+    <div class="sub-header">
+      <button class="icon-btn back-arrow" id="appsBackBtn" aria-label="Back">
+        <svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </button>
+      <div class="sub-title-group">
+        <h1>Split Tunneling</h1>
+        <p>Select apps to bypass UNet local tunnel</p>
+      </div>
+    </div>
+    <div class="scroll-body">
+      <input type="text" class="search-input" id="appSearch" placeholder="Search apps...">
+      <div id="appsList"></div>
+    </div>
+  </div>
+
+  <!-- ========== LOGS CONSOLE ========== -->
+  <div class="screen" id="screen-logs">
+    <div class="sub-header">
+      <button class="icon-btn back-arrow" id="logsBackBtn" aria-label="Back">
+        <svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </button>
+      <div class="sub-title-group">
+        <h1>UNet Engine Logs</h1>
+        <p>Live diagnostic events</p>
+      </div>
+      <button class="icon-btn" id="clearLogsBtn" aria-label="Clear Logs">
+        <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+      </button>
+    </div>
+    <div class="scroll-body">
+      <div class="log-console" id="logConsole">UNet initialized</div>
+    </div>
+  </div>
+
+  <!-- ========== SETTINGS DRAWER ========== -->
+  <div class="drawer-overlay" id="drawerOverlay"></div>
+  <div class="drawer" id="drawer">
+    <div class="drawer-header">
+      <h2 id="lblSettings">Settings</h2>
+      <button class="icon-btn" id="drawerClose" aria-label="Close">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="section-label" id="lblEngineSection">UNet Engine</div>
+
+    <button class="card-item" id="menuStrategy">
+      <div class="ci-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+      </div>
+      <div class="ci-content">
+        <div class="ci-title">DPI Strategy</div>
+        <div class="ci-sub" id="siStrategyVal">Auto-Smart</div>
+      </div>
+      <svg class="ci-arrow" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+    </button>
+
+    <button class="card-item" id="menuApps">
+      <div class="ci-icon">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      </div>
+      <div class="ci-content">
+        <div class="ci-title">Split Tunneling</div>
+        <div class="ci-sub" id="siAppsVal">0 bypassed</div>
+      </div>
+      <svg class="ci-arrow" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+    </button>
+
+    <button class="card-item" id="menuLogs">
+      <div class="ci-icon">
+        <svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      </div>
+      <div class="ci-content">
+        <div class="ci-title">Engine Logs</div>
+        <div class="ci-sub">Live UNet diagnostics</div>
+      </div>
+      <svg class="ci-arrow" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+    </button>
+
+    <div class="section-label" id="lblPrefs">Preferences</div>
+
+    <div class="card-item" id="menuAutoStart">
+      <div class="ci-icon">
+        <svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+      </div>
+      <div class="ci-content">
+        <div class="ci-title" id="lblAutoStart">Auto-Start</div>
+        <div class="ci-sub" id="siAutoStartVal">Off</div>
+      </div>
+      <div class="toggle" id="autoStartToggle"><div class="toggle-thumb"></div></div>
+    </div>
+
+    <div class="card-item" id="menuNotif">
+      <div class="ci-icon">
+        <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      </div>
+      <div class="ci-content">
+        <div class="ci-title" id="lblNotif">Notifications</div>
+        <div class="ci-sub" id="siNotifVal">On</div>
+      </div>
+      <div class="toggle on" id="notifToggle"><div class="toggle-thumb"></div></div>
+    </div>
+
+    <button class="card-item" id="menuLang">
+      <div class="ci-icon">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      </div>
+      <div class="ci-content">
+        <div class="ci-title" id="lblLang">Language</div>
+        <div class="ci-sub" id="siLangVal">English</div>
+      </div>
+      <svg class="ci-arrow" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+    </button>
+
+    <div class="card-item" id="menuTheme">
+      <div class="ci-icon">
+        <svg viewBox="0 0 24 24" id="themeIcon"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </div>
+      <div class="ci-content">
+        <div class="ci-title" id="lblTheme">Theme</div>
+        <div class="ci-sub" id="siThemeVal">Dark</div>
+      </div>
+      <div class="toggle" id="themeToggle"><div class="toggle-thumb"></div></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const Bridge = window.Umbrin || null;
+
+const LANGUAGES = [
+  { code:'en', flag:'🇬🇧', name:'English',     title:'Choose Language', sub:'Select your preferred language', conn:'Connected', disc:'Disconnected', ing:'Connecting...', strat:'Strategy', logs:'Engine Logs', settings:'Settings', auto:'Auto-Start', notif:'Notifications', lang:'Language', theme:'Theme', dark:'Dark', light:'Light', on:'On', off:'Off' },
+  { code:'tr', flag:'🇹🇷', name:'Türkçe',       title:'Dil Seçimi',      sub:'Tercih ettiğin dili seç',        conn:'Bağlı',     disc:'Bağlı Değil',  ing:'Bağlanıyor...', strat:'Strateji', logs:'Motor Logları', settings:'Ayarlar', auto:'Otomatik Başlatma', notif:'Bildirimler', lang:'Dil', theme:'Tema', dark:'Koyu', light:'Açık', on:'Açık', off:'Kapalı' },
+  { code:'ru', flag:'🇷🇺', name:'Русский',      title:'Выбор языка',     sub:'Выберите предпочитаемый язык',    conn:'Подключено',disc:'Отключено',    ing:'Подключение...',strat:'Стратегия',logs:'Логи ядра', settings:'Настройки',auto:'Автозапуск',notif:'Уведомления',lang:'Язык',theme:'Тема',dark:'Тёмная',light:'Светлая',on:'Вкл',off:'Выкл' },
+  { code:'az', flag:'🇦🇿', name:'Azərbaycan',   title:'Dil Seçimi',      sub:'İstədiyiniz dili seçin',         conn:'Qoşuldu',   disc:'Qoşulmayıb',   ing:'Qoşulur...',    strat:'Strategiya',logs:'Loglar',    settings:'Ayarlar', auto:'Avto-Başlatma', notif:'Bildirişlər', lang:'Dil', theme:'Tema', dark:'Qaranlıq', light:'İşıqlı', on:'Açıq', off:'Bağlı' },
+  { code:'es', flag:'🇪🇸', name:'Español',      title:'Elige Idioma',    sub:'Selecciona tu idioma preferido', conn:'Conectado', disc:'Desconectado', ing:'Conectando...', strat:'Estrategia',logs:'Registros', settings:'Ajustes', auto:'Inicio Automático', notif:'Notificaciones', lang:'Idioma', theme:'Tema', dark:'Oscuro', light:'Claro', on:'Sí', off:'No' },
+  { code:'ar', flag:'🇸🇦', name:'العربية',       title:'اختر اللغة',      sub:'اختر لغتك المفضلة',               conn:'متصل',      disc:'غير متصل',     ing:'جاري الاتصال...',strat:'الاستراتيجية',logs:'السجلات',settings:'الإعدادات',auto:'تشغيل تلقائي',notif:'الإشعارات',lang:'اللغة',theme:'المظهر',dark:'داكن',light:'فاتح',on:'مفعل',off:'معطل' },
+  { code:'nl', flag:'🇳🇱', name:'Nederlands',   title:'Kies Taal',       sub:'Selecteer uw voorkeurstaal' },
+  { code:'pt', flag:'🇵🇹', name:'Português',    title:'Escolher Idioma', sub:'Selecione o seu idioma preferido' },
+  { code:'id', flag:'🇮🇩', name:'Indonesia',    title:'Pilih Bahasa',    sub:'Pilih bahasa yang Anda inginkan' },
+  { code:'hi', flag:'🇮🇳', name:'हिन्दी',        title:'भाषा चुनें',       sub:'अपनी पसंदीदा भाषा चुनें' },
+  { code:'zh', flag:'🇨🇳', name:'中文',          title:'选择语言',          sub:'选择您的首选语言' },
+  { code:'it', flag:'🇮🇹', name:'Italiano',     title:'Scegli Lingua',   sub:'Seleziona la tua lingua preferita' },
+  { code:'de', flag:'🇩🇪', name:'Deutsch',      title:'Sprache Wählen',  sub:'Wähle deine bevorzugte Sprache' },
+  { code:'ko', flag:'🇰🇷', name:'한국어',        title:'언어 선택',          sub:'선호하는 언어를 선택하세요' },
+  { code:'fr', flag:'🇫🇷', name:'Français',     title:'Choisir Langue',  sub:'Sélectionnez votre langue préférée' },
+];
+
+const PRESETS = [
+  { id:'AUTO_SMART', title:'Auto-Smart', desc:'TLS SNI split + DoH Cloudflare + Drop QUIC' },
+  { id:'TLS_SNI_SPLIT', title:'TLS SNI Split', desc:'Splits ClientHello precisely inside SNI extension' },
+  { id:'MULTI_DESYNC', title:'Multi-Desync Fragment', desc:'2-byte micro-chunks with jitter timing' },
+  { id:'HTTP_TLS_HYBRID', title:'HTTP + TLS Hybrid', desc:'Host header case mix + TLS record fragment' }
+];
+
+const storage = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+
+let currentLang = storage.get('unet_lang') || null;
+let currentTheme = storage.get('unet_theme') || 'dark';
+let engineState = 'DISCONNECTED';
+let langOpenedFromSettings = false;
+let currentScreen = 'screen-splash';
+let excludedPackages = [];
+let installedAppsCache = [];
+
+let strategy = {
+  preset: 'AUTO_SMART',
+  tlsSniSplit: true,
+  multiChunk: false,
+  splitChunkBytes: 2,
+  dropQuic: true,
+  httpHostMix: true,
+  dohProvider: 'CLOUDFLARE'
+};
+
+function getDict(){
+  const base = LANGUAGES[0];
+  const found = LANGUAGES.find(l => l.code === currentLang) || base;
+  return Object.assign({}, base, found);
+}
+
+/* ---- THEME ---- */
+function applyTheme(theme){
+  currentTheme = theme;
+  document.documentElement.setAttribute('data-theme', theme);
+  const meta = $('metaTheme');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#0a0a0a' : '#f2f3f7');
+  const d = getDict();
+  $('themeToggle').classList.toggle('on', theme === 'light');
+  $('siThemeVal').textContent = theme === 'light' ? d.light : d.dark;
+  $('themeIcon').innerHTML = theme === 'light'
+    ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>'
+    : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+  storage.set('unet_theme', theme);
+  if (Bridge && Bridge.setTheme) Bridge.setTheme(theme);
+}
+
+$('menuTheme').onclick = () => applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+
+/* ---- LANGUAGE ---- */
+function applyLanguage(code){
+  currentLang = code;
+  storage.set('unet_lang', code);
+  const d = getDict();
+  document.documentElement.lang = code;
+  document.documentElement.dir = (code === 'ar') ? 'rtl' : 'ltr';
+  $('langTitle').textContent = d.title;
+  $('langSub').textContent = d.sub;
+  $('siLangVal').textContent = d.name;
+  $('lblStrategyBtn').textContent = d.strat;
+  $('lblLogsBtn').textContent = d.logs;
+  $('lblSettings').textContent = d.settings;
+  $('lblAutoStart').textContent = d.auto;
+  $('lblNotif').textContent = d.notif;
+  $('lblLang').textContent = d.lang;
+  $('lblTheme').textContent = d.theme;
+  applyTheme(currentTheme);
+  updateStatusUI();
+  updateNativeSettingsToggles();
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    b.classList.toggle('selected', b.dataset.code === code);
+  });
+}
+
+function buildLanguageGrid(){
+  const grid = $('langGrid');
+  grid.innerHTML = '';
+  LANGUAGES.forEach(lang => {
+    const btn = document.createElement('button');
+    btn.className = 'lang-btn';
+    btn.dataset.code = lang.code;
+    btn.innerHTML = `<span class="flag">${lang.flag}</span><span class="name">${lang.name}</span>`;
+    btn.onclick = () => selectLanguage(lang.code);
+    grid.appendChild(btn);
+  });
+}
+
+function openLanguagePicker(fromSettings){
+  langOpenedFromSettings = fromSettings;
+  $('langBackBtn').classList.toggle('hidden', !fromSettings);
+  showScreen('screen-lang');
+}
+
+function selectLanguage(code){
+  applyLanguage(code);
+  setTimeout(() => {
+    showScreen('screen-main');
+    if (langOpenedFromSettings) closeDrawer();
+  }, 120);
+}
+
+/* ---- SCREENS & DRAWER ---- */
+function showScreen(id){
+  currentScreen = id;
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+
+const drawer = $('drawer'), overlay = $('drawerOverlay');
+function openDrawer(){ drawer.classList.add('open'); overlay.classList.add('open'); }
+function closeDrawer(){ drawer.classList.remove('open'); overlay.classList.remove('open'); }
+
+window.handleAndroidBack = function(){
+  if (drawer.classList.contains('open')) { closeDrawer(); return true; }
+  if (currentScreen !== 'screen-main' && currentScreen !== 'screen-splash') {
+    if (currentScreen === 'screen-lang' && !langOpenedFromSettings) return false;
+    showScreen('screen-main');
+    return true;
+  }
+  return false;
+};
+
+/* ---- STATUS & BRIDGE CALLBACKS ---- */
+function formatBytes(bytes){
+  if (!bytes || bytes < 1024) return (bytes || 0) + ' B';
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1048576).toFixed(2) + ' MB';
+}
+
+function formatDuration(sec){
+  if (!sec || sec <= 0) return '';
+  const m = Math.floor(sec / 60).toString().padStart(2,'0');
+  const s = (sec % 60).toString().padStart(2,'0');
+  return m + ':' + s;
+}
+
+function updateStatusUI(){
+  const d = getDict();
+  const btn = $('connectBtn');
+  const mascot = $('mascotContainer');
+  const status = $('statusText');
+  const pill = $('topStrategyBtn');
+
+  btn.classList.remove('connected','connecting');
+  mascot.classList.remove('connected');
+  status.classList.remove('connected','connecting');
+  pill.classList.remove('active');
+
+  if (engineState === 'CONNECTED') {
+    btn.classList.add('connected');
+    mascot.classList.add('connected');
+    status.classList.add('connected');
+    pill.classList.add('active');
+    status.textContent = d.conn;
+  } else if (engineState === 'CONNECTING') {
+    btn.classList.add('connecting');
+    status.classList.add('connecting');
+    status.textContent = d.ing;
+  } else {
+    status.textContent = d.disc;
+    $('statusTimer').textContent = '';
+  }
+}
+
+window.onUNetStateChanged = function(stateJson){
+  try {
+    const data = typeof stateJson === 'string' ? JSON.parse(stateJson) : stateJson;
+    if (data.state) engineState = data.state;
+    if (data.strategy) { strategy = data.strategy; renderStrategyUI(); }
+    updateStatusUI();
+  } catch(e){}
+};
+
+window.onUNetStats = function(statsJson){
+  try {
+    const s = typeof statsJson === 'string' ? JSON.parse(statsJson) : statsJson;
+    $('statTraffic').textContent = formatBytes((s.rxBytes || 0) + (s.txBytes || 0));
+    $('statSplits').textContent = String(s.splitPackets || 0);
+    $('statDns').textContent = String(s.dnsQueries || 0);
+    if (engineState === 'CONNECTED' && s.uptimeSec >= 0) {
+      $('statusTimer').textContent = formatDuration(s.uptimeSec);
+    }
+  } catch(e){}
+};
+
+window.onUNetLogsUpdated = function(logsText){
+  const el = $('logConsole');
+  if (!el) return;
+  el.textContent = logsText || 'UNet initialized';
+  el.scrollTop = el.scrollHeight;
+};
+
+window.onDiagnosticsResult = function(resJson){
+  const btn = $('diagRunBtn');
+  const box = $('diagBox');
+  btn.disabled = false;
+  $('diagBtnText').textContent = 'Run DPI Probe & Auto-Tune';
+  try {
+    const r = typeof resJson === 'string' ? JSON.parse(resJson) : resJson;
+    box.classList.add('visible');
+    box.innerHTML = `<strong>${r.summary}</strong><br>DoH Latency: ${r.dohLatencyMs} ms · TLS Probe: ${r.tlsLatencyMs} ms<br>Recommended: <strong>${r.recommendedPreset}</strong>`;
+    if (r.appliedStrategy) {
+      strategy = r.appliedStrategy;
+      renderStrategyUI();
+    }
+  } catch(e){}
+};
+
+/* ---- CONNECT BUTTON ---- */
+$('connectBtn').onclick = () => {
+  if (Bridge) {
+    if (engineState === 'CONNECTED' || engineState === 'CONNECTING') {
+      Bridge.stopUNet();
+    } else {
+      Bridge.startUNet();
+    }
+  } else {
+    engineState = (engineState === 'CONNECTED') ? 'DISCONNECTED' : 'CONNECTED';
+    updateStatusUI();
+  }
+};
+
+/* ---- STRATEGY UI ---- */
+function saveStrategy(){
+  const p = PRESETS.find(x => x.id === strategy.preset) || PRESETS[0];
+  $('topStrategyLabel').textContent = p.title;
+  $('siStrategyVal').textContent = p.title;
+  if (Bridge && Bridge.setStrategy) {
+    Bridge.setStrategy(JSON.stringify(strategy));
+  }
+}
+
+function renderStrategyUI(){
+  const list = $('presetList');
+  list.innerHTML = '';
+  PRESETS.forEach(p => {
+    const el = document.createElement('button');
+    el.className = 'card-item' + (strategy.preset === p.id ? ' selected' : '');
+    el.innerHTML = `<div class="ci-content"><div class="ci-title">${p.title}</div><div class="ci-sub">${p.desc}</div></div>`;
+    el.onclick = () => {
+      strategy.preset = p.id;
+      if (p.id === 'AUTO_SMART') {
+        strategy.tlsSniSplit = true; strategy.multiChunk = false; strategy.splitChunkBytes = 2; strategy.dropQuic = true; strategy.httpHostMix = true;
+      } else if (p.id === 'TLS_SNI_SPLIT') {
+        strategy.tlsSniSplit = true; strategy.multiChunk = false; strategy.splitChunkBytes = 2; strategy.dropQuic = true; strategy.httpHostMix = false;
+      } else if (p.id === 'MULTI_DESYNC') {
+        strategy.tlsSniSplit = true; strategy.multiChunk = true; strategy.splitChunkBytes = 2; strategy.dropQuic = true; strategy.httpHostMix = true;
+      } else if (p.id === 'HTTP_TLS_HYBRID') {
+        strategy.tlsSniSplit = true; strategy.multiChunk = true; strategy.splitChunkBytes = 4; strategy.dropQuic = false; strategy.httpHostMix = true;
+      }
+      renderStrategyUI();
+      saveStrategy();
+    };
+    list.appendChild(el);
+  });
+
+  $('swTlsSplit').classList.toggle('on', !!strategy.tlsSniSplit);
+  $('swMultiChunk').classList.toggle('on', !!strategy.multiChunk);
+  $('swDropQuic').classList.toggle('on', !!strategy.dropQuic);
+  $('swHttpMix').classList.toggle('on', !!strategy.httpHostMix);
+
+  document.querySelectorAll('#chunkChips .chip').forEach(c => {
+    c.classList.toggle('active', Number(c.dataset.val) === Number(strategy.splitChunkBytes));
+  });
+  document.querySelectorAll('#dohChips .chip').forEach(c => {
+    c.classList.toggle('active', c.dataset.val === strategy.dohProvider);
+  });
+
+  const p = PRESETS.find(x => x.id === strategy.preset) || PRESETS[0];
+  $('topStrategyLabel').textContent = p.title;
+  $('siStrategyVal').textContent = p.title;
+}
+
+$('toggleTlsSplit').onclick = () => { strategy.tlsSniSplit = !strategy.tlsSniSplit; renderStrategyUI(); saveStrategy(); };
+$('toggleMultiChunk').onclick = () => { strategy.multiChunk = !strategy.multiChunk; renderStrategyUI(); saveStrategy(); };
+$('toggleDropQuic').onclick = () => { strategy.dropQuic = !strategy.dropQuic; renderStrategyUI(); saveStrategy(); };
+$('toggleHttpMix').onclick = () => { strategy.httpHostMix = !strategy.httpHostMix; renderStrategyUI(); saveStrategy(); };
+
+document.querySelectorAll('#chunkChips .chip').forEach(c => {
+  c.onclick = () => { strategy.splitChunkBytes = Number(c.dataset.val); renderStrategyUI(); saveStrategy(); };
+});
+document.querySelectorAll('#dohChips .chip').forEach(c => {
+  c.onclick = () => { strategy.dohProvider = c.dataset.val; renderStrategyUI(); saveStrategy(); };
+});
+
+$('diagRunBtn').onclick = () => {
+  if (!Bridge || !Bridge.runDiagnostics) return;
+  $('diagRunBtn').disabled = true;
+  $('diagBtnText').textContent = 'Probing DoH & TLS...';
+  Bridge.runDiagnostics();
+};
+
+/* ---- APPS / SPLIT TUNNELING ---- */
+function loadApps(){
+  if (Bridge && Bridge.getInstalledApps) {
+    try { installedAppsCache = JSON.parse(Bridge.getInstalledApps()); } catch(e){ installedAppsCache = []; }
+    try { excludedPackages = JSON.parse(Bridge.getExcludedApps()); } catch(e){ excludedPackages = []; }
+  }
+  $('siAppsVal').textContent = `${excludedPackages.length} bypassed`;
+  renderAppsList($('appSearch').value || '');
+}
+
+function renderAppsList(filter){
+  const list = $('appsList');
+  list.innerHTML = '';
+  const q = filter.trim().toLowerCase();
+  const filtered = installedAppsCache.filter(a =>
+    a.name.toLowerCase().includes(q) || a.pkg.toLowerCase().includes(q)
+  );
+  filtered.forEach(app => {
+    const isExcluded = excludedPackages.includes(app.pkg);
+    const row = document.createElement('div');
+    row.className = 'card-item';
+    row.innerHTML = `<div class="ci-content"><div class="ci-title">${app.name}</div><div class="ci-sub">${app.pkg}</div></div><div class="toggle ${isExcluded ? 'on' : ''}"><div class="toggle-thumb"></div></div>`;
+    row.onclick = () => {
+      if (excludedPackages.includes(app.pkg)) {
+        excludedPackages = excludedPackages.filter(p => p !== app.pkg);
+      } else {
+        excludedPackages.push(app.pkg);
+      }
+      if (Bridge && Bridge.setExcludedApps) Bridge.setExcludedApps(JSON.stringify(excludedPackages));
+      $('siAppsVal').textContent = `${excludedPackages.length} bypassed`;
+      renderAppsList($('appSearch').value || '');
+    };
+    list.appendChild(row);
+  });
+}
+$('appSearch').addEventListener('input', e => renderAppsList(e.target.value));
+
+/* ---- SETTINGS TOGGLES ---- */
+function updateNativeSettingsToggles(){
+  const d = getDict();
+  const autoOn = Bridge && Bridge.isAutoStart ? Bridge.isAutoStart() : false;
+  const notifOn = Bridge && Bridge.isNotificationsEnabled ? Bridge.isNotificationsEnabled() : true;
+  $('autoStartToggle').classList.toggle('on', !!autoOn);
+  $('siAutoStartVal').textContent = autoOn ? d.on : d.off;
+  $('notifToggle').classList.toggle('on', !!notifOn);
+  $('siNotifVal').textContent = notifOn ? d.on : d.off;
+}
+
+$('menuAutoStart').onclick = () => {
+  const next = !$('autoStartToggle').classList.contains('on');
+  if (Bridge && Bridge.setAutoStart) Bridge.setAutoStart(next);
+  updateNativeSettingsToggles();
+};
+$('menuNotif').onclick = () => {
+  const next = !$('notifToggle').classList.contains('on');
+  if (Bridge && Bridge.setNotificationsEnabled) Bridge.setNotificationsEnabled(next);
+  updateNativeSettingsToggles();
+};
+
+/* ---- NAV WIRING ---- */
+$('menuBtn').onclick = openDrawer;
+$('drawerClose').onclick = closeDrawer;
+overlay.onclick = closeDrawer;
+
+$('topStrategyBtn').onclick = () => { renderStrategyUI(); showScreen('screen-strategy'); };
+$('quickStrategyBtn').onclick = () => { renderStrategyUI(); showScreen('screen-strategy'); };
+$('menuStrategy').onclick = () => { closeDrawer(); renderStrategyUI(); showScreen('screen-strategy'); };
+$('strategyBackBtn').onclick = () => showScreen('screen-main');
+
+$('menuApps').onclick = () => { closeDrawer(); loadApps(); showScreen('screen-apps'); };
+$('appsBackBtn').onclick = () => showScreen('screen-main');
+
+$('quickLogsBtn').onclick = () => {
+  if (Bridge && Bridge.getLogs) window.onUNetLogsUpdated(Bridge.getLogs());
+  showScreen('screen-logs');
+};
+$('menuLogs').onclick = () => {
+  closeDrawer();
+  if (Bridge && Bridge.getLogs) window.onUNetLogsUpdated(Bridge.getLogs());
+  showScreen('screen-logs');
+};
+$('logsBackBtn').onclick = () => showScreen('screen-main');
+$('clearLogsBtn').onclick = () => {
+  if (Bridge && Bridge.clearLogs) Bridge.clearLogs();
+  window.onUNetLogsUpdated('Logs cleared');
+};
+
+$('menuLang').onclick = () => { closeDrawer(); setTimeout(() => openLanguagePicker(true), 160); };
+$('langBackBtn').onclick = () => showScreen('screen-main');
+
+/* ---- BOOTSTRAP ---- */
+window.addEventListener('load', () => {
+  buildLanguageGrid();
+  if (Bridge && Bridge.getStrategy) {
+    try { strategy = JSON.parse(Bridge.getStrategy()); } catch(e){}
+  }
+  if (Bridge && Bridge.getExcludedApps) {
+    try { excludedPackages = JSON.parse(Bridge.getExcludedApps()); } catch(e){}
+    $('siAppsVal').textContent = `${excludedPackages.length} bypassed`;
+  }
+  if (Bridge && Bridge.getStatus) {
+    try {
+      const s = JSON.parse(Bridge.getStatus());
+      engineState = s.state || 'DISCONNECTED';
+      window.onUNetStats(s);
+    } catch(e){}
+  }
+  renderStrategyUI();
+  applyTheme(currentTheme);
+  updateNativeSettingsToggles();
+
+  setTimeout(() => {
+    if (currentLang) {
+      applyLanguage(currentLang);
+      showScreen('screen-main');
+    } else {
+      applyLanguage('en');
+      currentLang = null;
+      openLanguagePicker(false);
+    }
+  }, 1500);
+});
+</script>
+</body>
+</html>

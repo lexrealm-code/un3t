@@ -1,0 +1,6 @@
+{
+  "name": "Umbrin",
+  "description": "Advanced local DPI-bypass and DNS protection engine built on Android VpnService.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

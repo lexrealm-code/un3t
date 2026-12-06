@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="tr" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a" id="metaTheme">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>UNet — Free Access</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
+:root{
+  --bg:#0a0a0a;--bg2:#0f0f0f;--surface:#141414;--surface2:#1c1c1c;
+  --border:#262626;--border2:#333;
+  --txt:#f5f5f5;--txt2:#888;--txt3:#555;
+  --accent:#ffffff;
+}
+
+[data-theme="light"]{
+  --bg:#f2f2f5;--bg2:#ffffff;--surface:#ffffff;--surface2:#f5f5f7;
+  --border:#e4e4e8;--border2:#d0d0d5;
+  --txt:#0f0f0f;--txt2:#6b6b75;--txt3:#9a9aa5;
+  --accent:#0a0a0a;
+}
+
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:#000;color:var(--txt);
+  display:flex;justify-content:center;
+  transition:background-color .35s ease, color .35s ease;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* Dış ekran rengi tema ile uyumlu (geniş ekranlarda çerçeve boşluğu) */
+[data-theme="light"] body{background:#d8d8dc}
+
+/* #app artık padding YOK — tüm safe-area yönetimi .screen ve .drawer içinde */
+#app{
+  width:100%;max-width:480px;height:100dvh;position:relative;overflow:hidden;
+  background:var(--bg);
+  transition:background-color .35s ease;
+}
+
+/* ======== SCREEN SYSTEM ======== */
+.screen{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .35s ease,visibility .35s;
+  /* Safe-area: içerik çentik ve nav bar'a girmesin */
+  padding-top:env(safe-area-inset-top,0);
+  padding-bottom:env(safe-area-inset-bottom,0);
+  padding-left:env(safe-area-inset-left,0);
+  padding-right:env(safe-area-inset-right,0);
+}
+.screen.active{opacity:1;visibility:visible;pointer-events:auto}
+
+/* ======== SPLASH ======== */
+#screen-splash{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:var(--bg);z-index:100;
+  transition:background-color .35s ease;
+}
+.splash-icon{
+  width:96px;height:96px;border-radius:24px;
+  object-fit:cover;margin-bottom:20px;
+  box-shadow:0 10px 30px rgba(0,0,0,.35);
+  border:1px solid var(--border2);
+  transition:opacity .3s;
+}
+.splash-title{
+  font-size:26px;font-weight:700;letter-spacing:-.4px;margin-bottom:32px;
+}
+.loading-bar{
+  width:160px;height:3px;background:var(--surface2);border-radius:3px;overflow:hidden;
+}
+.loading-fill{
+  width:0;height:100%;background:var(--txt);border-radius:3px;
+  animation:loadAnim 2.2s cubic-bezier(.4,0,.2,1) forwards;
+}
+@keyframes loadAnim{0%{width:0}100%{width:100%}}
+
+/* ======== LANGUAGE PICKER ======== */
+#screen-lang{background:var(--bg)}
+.lang-header{
+  padding:20px 22px 14px;display:flex;align-items:center;gap:14px;
+  flex-shrink:0;
+}
+.lang-back-btn{
+  width:42px;height:42px;border-radius:12px;background:var(--surface);
+  border:1px solid var(--border);color:var(--txt);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  transition:all .2s;
+}
+.lang-back-btn:active{background:var(--surface2);transform:scale(.94)}
+.lang-back-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+[dir="rtl"] .lang-back-btn svg{transform:scaleX(-1)}
+.lang-back-btn.hidden{display:none}
+.lang-title-group{flex:1;min-width:0}
+.lang-title-group h1{font-size:22px;font-weight:700;letter-spacing:-.4px}
+.lang-title-group p{font-size:13px;color:var(--txt2);margin-top:3px}
+
+.lang-scroll{flex:1;overflow-y:auto;padding:6px 20px 24px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.lang-scroll::-webkit-scrollbar{width:0}
+.lang-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lang-btn{
+  display:flex;align-items:center;gap:11px;
+  padding:14px 14px;background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;color:var(--txt);font-size:14px;font-weight:500;
+  cursor:pointer;transition:all .2s ease;font-family:inherit;text-align:left;
+  min-height:56px;
+}
+.lang-btn:active{background:var(--surface2);transform:scale(.97)}
+.lang-btn.selected{
+  border-color:var(--txt);
+  background:var(--surface2);
+  box-shadow:0 0 0 1px var(--txt) inset;
+}
+.lang-btn .flag{font-size:22px;line-height:1;flex-shrink:0}
+.lang-btn .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ======== MAIN ======== */
+#screen-main{padding:0}
+.top-bar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 22px;flex-shrink:0;z-index:10;
+  padding-top:calc(16px + env(safe-area-inset-top,0));
+}
+.logo-small{
+  font-size:22px;font-weight:800;letter-spacing:-.8px;
+  background:linear-gradient(180deg,var(--txt),var(--txt2));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.menu-btn{
+  width:44px;height:44px;border-radius:12px;
+  background:var(--surface);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:all .2s;color:var(--txt);
+}
+.menu-btn:active{background:var(--surface2);border-color:var(--border2);transform:scale(.94)}
+.menu-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+
+.connect-area{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding-bottom:60px;
+}
+.mascot-container{
+  width:240px;height:240px;margin-bottom:28px;
+  display:flex;align-items:center;justify-content:center;
+  position:relative;
+}
+.mascot-img{
+  width:100%;height:100%;object-fit:contain;
+  transition:filter .4s, transform .4s;
+  filter:drop-shadow(0 15px 25px rgba(0,0,0,.5));
+}
+[data-theme="light"] .mascot-img{filter:drop-shadow(0 15px 25px rgba(0,0,0,.15))}
+.mascot-container.connected .mascot-img{
+  filter:drop-shadow(0 0 30px rgba(128,128,128,.3)) drop-shadow(0 15px 25px rgba(0,0,0,.5));
+  transform:scale(1.03);
+}
+
+.connect-btn{
+  width:100px;height:100px;border-radius:50%;
+  background:var(--surface);
+  border:2px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;transition:all .4s cubic-bezier(.4,0,.2,1);
+  position:relative;margin-bottom:26px;
+  box-shadow:0 6px 20px rgba(0,0,0,.15);
+}
+.connect-btn::before{
+  content:'';position:absolute;inset:-6px;border-radius:50%;
+  background:radial-gradient(circle,rgba(128,128,128,.15),transparent 70%);
+  opacity:0;transition:opacity .5s;pointer-events:none;
+}
+.connect-btn:active{transform:scale(.95)}
+.connect-btn.connected{
+  border-color:var(--txt);
+  box-shadow:0 0 40px rgba(128,128,128,.25);
+}
+.connect-btn.connected::before{opacity:1;animation:connectPulse 2s ease-in-out infinite}
+@keyframes connectPulse{0%,100%{transform:scale(1);opacity:.6}50%{transform:scale(1.12);opacity:1}}
+.connect-btn svg{width:38px;height:38px;stroke:var(--txt);fill:none;stroke-width:2.5;stroke-linecap:round;transition:all .4s}
+
+.status-container{
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  text-align:center;
+}
+.status-app-name{
+  font-size:14px;font-weight:700;letter-spacing:1.5px;color:var(--txt2);
+  text-transform:uppercase;
+}
+.status-text{
+  font-size:16px;font-weight:600;color:var(--txt2);
+  transition:color .3s;
+}
+.status-text.connected{color:var(--txt)}
+
+/* ======== DRAWER / SETTINGS (artık #app içinde absolute) ======== */
+.drawer-overlay{
+  position:absolute;inset:0;background:rgba(0,0,0,.55);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  opacity:0;visibility:hidden;transition:all .35s;z-index:40;
+}
+.drawer-overlay.open{opacity:1;visibility:visible}
+
+.drawer{
+  position:absolute;top:0;right:0;bottom:0;width:85%;max-width:340px;
+  background:var(--bg2);border-left:1px solid var(--border);
+  transform:translateX(100%);transition:transform .38s cubic-bezier(.4,0,.2,1);
+  z-index:50;display:flex;flex-direction:column;
+  padding-top:calc(env(safe-area-inset-top,0) + 20px);
+  padding-bottom:calc(env(safe-area-inset-bottom,0) + 20px);
+  padding-left:18px;padding-right:18px;
+  overflow-y:auto;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}
+[dir="rtl"] .drawer{
+  right:auto;left:0;border-left:none;border-right:1px solid var(--border);
+  transform:translateX(-100%);
+}
+.drawer.open{transform:translateX(0)}
+
+.drawer-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:22px;padding:0 4px;
+}
+.drawer-header h2{font-size:22px;font-weight:700;letter-spacing:-.4px}
+.drawer-close{
+  width:40px;height:40px;border-radius:12px;background:var(--surface);
+  border:1px solid var(--border);color:var(--txt);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:all .2s;
+}
+.drawer-close:active{background:var(--surface2);transform:scale(.94)}
+
+.settings-label{
+  font-size:11px;color:var(--txt2);text-transform:uppercase;
+  letter-spacing:1.2px;font-weight:700;margin:8px 6px 10px;
+}
+.settings-item{
+  display:flex;align-items:center;gap:14px;
+  padding:14px 16px;width:100%;background:var(--surface);
+  border:1px solid var(--border);border-radius:14px;
+  color:var(--txt);font-family:inherit;text-align:left;
+  cursor:pointer;transition:all .2s;margin-bottom:10px;
+  min-height:64px;
+}
+.settings-item:active{background:var(--surface2);transform:scale(.99)}
+.si-icon{
+  width:38px;height:38px;border-radius:10px;background:var(--surface2);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+  font-size:18px;
+}
+.si-icon svg{width:18px;height:18px;stroke:var(--txt);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.si-content{flex:1;min-width:0}
+.si-title{font-size:15px;font-weight:600;letter-spacing:-.1px}
+.si-sub{font-size:12px;color:var(--txt2);margin-top:2px}
+.si-arrow{width:16px;height:16px;stroke:var(--txt2);fill:none;stroke-width:2;stroke-linecap:round;flex-shrink:0}
+[dir="rtl"] .si-arrow{transform:scaleX(-1)}
+
+.toggle{
+  width:48px;height:28px;border-radius:14px;background:var(--surface2);
+  border:1px solid var(--border2);position:relative;flex-shrink:0;
+  transition:all .3s cubic-bezier(.4,0,.2,1);
+  cursor:pointer;
+}
+.toggle-thumb{
+  position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;
+  background:var(--txt2);transition:all .3s cubic-bezier(.4,0,.2,1);
+}
+.toggle.on{background:var(--txt);border-color:var(--txt)}
+.toggle.on .toggle-thumb{left:22px;background:var(--bg)}
+
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ========== SPLASH ========== -->
+  <div class="screen active" id="screen-splash">
+    <img src="assets/umbrin.jpeg" class="splash-icon" alt="UNet" onerror="this.style.display='none'">
+    <div class="splash-title" id="splashText">Welcome</div>
+    <div class="loading-bar"><div class="loading-fill"></div></div>
+  </div>
+
+  <!-- ========== LANGUAGE PICKER ========== -->
+  <div class="screen" id="screen-lang">
+    <div class="lang-header">
+      <button class="lang-back-btn hidden" id="langBackBtn" aria-label="Back">
+        <svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </button>
+      <div class="lang-title-group">
+        <h1 id="langTitle">Choose Language</h1>
+        <p id="langSub">Select your preferred language</p>
+      </div>
+    </div>
+    <div class="lang-scroll">
+      <div class="lang-grid" id="langGrid"></div>
+    </div>
+  </div>
+
+  <!-- ========== MAIN ========== -->
+  <div class="screen" id="screen-main">
+    <div class="top-bar">
+      <div class="logo-small">UNet</div>
+      <button class="menu-btn" id="menuBtn" aria-label="Settings">
+        <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+    </div>
+    
+    <div class="connect-area">
+      <div class="mascot-container" id="mascotContainer">
+        <img src="assets/maskot.gif" class="mascot-img" alt="UNet Mascot">
+      </div>
+      
+      <button class="connect-btn" id="connectBtn" aria-label="Connect">
+        <svg viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></svg>
+      </button>
+
+      <div class="status-container">
+        <div class="status-app-name">UNet</div>
+        <div class="status-text" id="statusText">Disconnected</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SETTINGS DRAWER (artık #app İÇİNDE) ========== -->
+  <div class="drawer-overlay" id="drawerOverlay"></div>
+  <div class="drawer" id="drawer">
+    <div class="drawer-header">
+      <h2>Settings</h2>
+      <button class="drawer-close" id="drawerClose" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="settings-label">Preferences</div>
+
+    <button class="settings-item" id="menuLang">
+      <div class="si-icon">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      </div>
+      <div class="si-content">
+        <div class="si-title">Language</div>
+        <div class="si-sub" id="siLangVal">English</div>
+      </div>
+      <svg class="si-arrow" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+    </button>
+
+    <div class="settings-item" id="menuTheme" style="cursor:default">
+      <div class="si-icon">
+        <svg viewBox="0 0 24 24" id="themeIcon"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </div>
+      <div class="si-content">
+        <div class="si-title">Theme</div>
+        <div class="si-sub" id="siThemeVal">Dark</div>
+      </div>
+      <div class="toggle" id="themeToggle"><div class="toggle-thumb"></div></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ============================================================
+   UNet — Core Logic with Persistence
+   ============================================================ */
+
+const $ = id => document.getElementById(id);
+
+const LANGUAGES = [
+  { code:'en', flag:'🇬🇧', name:'English',     title:'Choose Language', sub:'Select your preferred language' },
+  { code:'tr', flag:'🇹🇷', name:'Türkçe',       title:'Dil Seçimi',      sub:'Tercih ettiğin dili seç' },
+  { code:'ru', flag:'🇷🇺', name:'Русский',      title:'Выбор языка',     sub:'Выберите предпочитаемый язык' },
+  { code:'az', flag:'🇦🇿', name:'Azərbaycan',   title:'Dil Seçimi',      sub:'İstədiyiniz dili seçin' },
+  { code:'es', flag:'🇪🇸', name:'Español',      title:'Elige Idioma',    sub:'Selecciona tu idioma preferido' },
+  { code:'ar', flag:'🇸🇦', name:'العربية',       title:'اختر اللغة',      sub:'اختر لغتك المفضلة' },
+  { code:'nl', flag:'🇳🇱', name:'Nederlands',   title:'Kies Taal',       sub:'Selecteer uw voorkeurstaal' },
+  { code:'pt', flag:'🇵🇹', name:'Português',    title:'Escolher Idioma', sub:'Selecione o seu idioma preferido' },
+  { code:'id', flag:'🇮🇩', name:'Indonesia',    title:'Pilih Bahasa',    sub:'Pilih bahasa yang Anda inginkan' },
+  { code:'hi', flag:'🇮🇳', name:'हिन्दी',        title:'भाषा चुनें',       sub:'अपनी पसंदीदा भाषा चुनें' },
+  { code:'zh', flag:'🇨🇳', name:'中文',          title:'选择语言',          sub:'选择您的首选语言' },
+  { code:'it', flag:'🇮🇹', name:'Italiano',     title:'Scegli Lingua',   sub:'Seleziona la tua lingua preferita' },
+  { code:'de', flag:'🇩🇪', name:'Deutsch',      title:'Sprache Wählen',  sub:'Wähle deine bevorzugte Sprache' },
+  { code:'ko', flag:'🇰🇷', name:'한국어',        title:'언어 선택',          sub:'선호하는 언어를 선택하세요' },
+  { code:'fr', flag:'🇫🇷', name:'Français',     title:'Choisir Langue',  sub:'Sélectionnez votre langue préférée' },
+];
+
+const storage = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+
+let currentLang  = storage.get('unet_lang') || null;
+let currentTheme = storage.get('unet_theme') || 'dark';
+let isConnected  = false;
+let langOpenedFromSettings = false;
+
+/* ---- THEME ---- */
+function applyTheme(theme){
+  currentTheme = theme;
+  document.documentElement.setAttribute('data-theme', theme);
+  const meta = $('metaTheme');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#0a0a0a' : '#f2f2f5');
+  
+  const toggle = $('themeToggle');
+  const label  = $('siThemeVal');
+  if (toggle) toggle.classList.toggle('on', theme === 'light');
+  if (label)  label.textContent = theme === 'light' ? 'Light' : 'Dark';
+  
+  const icon = $('themeIcon');
+  if (icon) {
+    icon.innerHTML = theme === 'light'
+      ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>'
+      : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+  }
+  
+  storage.set('unet_theme', theme);
+}
+
+$('menuTheme').addEventListener('click', () => {
+  applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+});
+
+/* ---- LANGUAGE ---- */
+function applyLanguage(code){
+  currentLang = code;
+  storage.set('unet_lang', code);
+  
+  const lang = LANGUAGES.find(l => l.code === code);
+  if (!lang) return;
+  
+  document.documentElement.lang = code;
+  document.documentElement.dir = (code === 'ar') ? 'rtl' : 'ltr';
+  
+  $('langTitle').textContent = lang.title;
+  $('langSub').textContent = lang.sub;
+  $('splashText').textContent = code === 'tr' ? 'Hoş Geldiniz' : 'Welcome';
+  $('siLangVal').textContent = lang.name;
+  $('statusText').textContent = isConnected ? 'Connected' : 'Disconnected';
+  
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    b.classList.toggle('selected', b.dataset.code === code);
+  });
+}
+
+function buildLanguageGrid(){
+  const grid = $('langGrid');
+  grid.innerHTML = '';
+  LANGUAGES.forEach(lang => {
+    const btn = document.createElement('button');
+    btn.className = 'lang-btn';
+    btn.dataset.code = lang.code;
+    btn.innerHTML = `<span class="flag">${lang.flag}</span><span class="name">${lang.name}</span>`;
+    btn.onclick = () => selectLanguage(lang.code);
+    grid.appendChild(btn);
+  });
+}
+
+function openLanguagePicker(fromSettings){
+  langOpenedFromSettings = fromSettings;
+  $('langBackBtn').classList.toggle('hidden', !fromSettings);
+  showScreen('screen-lang');
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    b.classList.toggle('selected', b.dataset.code === currentLang);
+  });
+}
+
+function selectLanguage(code){
+  applyLanguage(code);
+  if (langOpenedFromSettings) {
+    setTimeout(() => {
+      showScreen('screen-main');
+      closeDrawer();
+    }, 150);
+  } else {
+    setTimeout(() => showScreen('screen-main'), 150);
+  }
+}
+
+/* ---- SPLASH → NEXT ---- */
+window.addEventListener('load', () => {
+  buildLanguageGrid();
+  applyTheme(currentTheme);
+  
+  setTimeout(() => {
+    if (currentLang) {
+      applyLanguage(currentLang);
+      $('screen-splash').classList.remove('active');
+      $('screen-main').classList.add('active');
+    } else {
+      applyLanguage('en');
+      currentLang = null;
+      setTimeout(() => {
+        $('screen-splash').classList.remove('active');
+        openLanguagePicker(false);
+      }, 200);
+    }
+  }, 2300);
+});
+
+/* ---- SCREEN NAV ---- */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  $(id).classList.add('active');
+}
+
+/* ---- CONNECT ---- */
+$('connectBtn').onclick = () => {
+  isConnected = !isConnected;
+  const btn = $('connectBtn');
+  const container = $('mascotContainer');
+  const statusText = $('statusText');
+  
+  if (isConnected) {
+    btn.classList.add('connected');
+    container.classList.add('connected');
+    statusText.textContent = 'Connected';
+    statusText.classList.add('connected');
+  } else {
+    btn.classList.remove('connected');
+    container.classList.remove('connected');
+    statusText.textContent = 'Disconnected';
+    statusText.classList.remove('connected');
+  }
+};
+
+/* ---- DRAWER ---- */
+const drawer = $('drawer'), overlay = $('drawerOverlay');
+function openDrawer(){ drawer.classList.add('open'); overlay.classList.add('open'); }
+function closeDrawer(){ drawer.classList.remove('open'); overlay.classList.remove('open'); }
+
+$('menuBtn').onclick = openDrawer;
+$('drawerClose').onclick = closeDrawer;
+overlay.onclick = closeDrawer;
+
+$('menuLang').onclick = () => {
+  closeDrawer();
+  setTimeout(() => openLanguagePicker(true), 200);
+};
+
+$('langBackBtn').onclick = () => {
+  showScreen('screen-main');
+};
+</script>
+</body>
+</html>
